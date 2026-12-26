@@ -2,7 +2,7 @@
 window.XIAOKE = {
 
   // 【做法一：有密碼，建議】貼上「門口」Worker 的網址，例如 https://xiaoke-door.你的名字.workers.dev
-  doorUrl: "",
+    doorUrl: "https://xiaoke-door.axinkuo-8df.workers.dev",
 
   // 【做法二：公開，任何人都能打】doorUrl 留空，改貼小克的 agent id。
   // 選這個以前，先看上架步驟裡的「公開的代價」。
