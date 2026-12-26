@@ -6,8 +6,9 @@ const BASE = {
 };
 // 說話那一段的連續畫面。前段是平常說話，後段是帶笑說話。
 const TALK = Array.from({ length: 21 }, (_, i) => `img/talk/${String(i * 2).padStart(2, "0")}.webp`);
-const PLAIN = { rest: 0, open: 9, round: 12 };
-const SMILY = { rest: 20, open: 16, round: 14 };
+// 兩段各自在頭部穩定的範圍裡來回，不會滑過中間轉頭的畫面。
+const PLAIN = { rest: 0, open: 9 };
+const SMILY = { rest: 20, open: 16 };
 const TICK = 1000 / 24;
 
 export class Portrait {
@@ -18,7 +19,7 @@ export class Portrait {
     this.loadImage = loadImage; this.now = now; this.raf = raf;
     this.img = {}; this.talk = [];
     this.face = "smile"; this.talking = false; this.smily = false;
-    this.pos = 0; this.level = 0; this.round = false; this.wasOpen = false;
+    this.pos = 0; this.level = 0; this.wantSmily = false;
     this.volume = () => 0;
     this.back = canvas.ownerDocument.createElement("canvas");
     this.back.width = W; this.back.height = H;
@@ -49,16 +50,17 @@ export class Portrait {
 
   hasOwnPicture(key) { return Boolean(this.img[key]); }
 
-  show(key, ms = 380) {
+  show(key, ms = 520) {
     const face = this.resolve(key);
     if (!this.talking && face === this.face) return;
     this.startFade(ms);
     this.talking = false; this.face = face;
   }
 
-  speak(smily, ms = 220) {
+  speak(smily, ms = 320) {
     if (!this.talk.length) return;
-    if (this.talking) { this.smily = smily; return; }
+    this.wantSmily = smily;
+    if (this.talking) return;      // 講到一半不硬切，等嘴巴閉上再換
     this.startFade(ms);
     this.talking = true; this.smily = smily;
     this.pos = (smily ? SMILY : PLAIN).rest;
@@ -73,14 +75,14 @@ export class Portrait {
 
   step() {
     if (!this.talking) return;
+    if (this.wantSmily !== this.smily && this.level < 0.08 && this.now() - this.fadeStart > this.fadeMs) {
+      this.startFade(320);
+      this.smily = this.wantSmily; this.pos = (this.smily ? SMILY : PLAIN).rest;
+    }
     const set = this.smily ? SMILY : PLAIN;
     const v = Math.max(0, Math.min(1, this.volume()));
-    this.level += (v - this.level) * (v > this.level ? 0.7 : 0.45);
-    const open = this.level > 0.12;
-    if (open && !this.wasOpen) this.round = Math.random() < 0.3;
-    this.wasOpen = open;
-    const top = this.round && this.level > 0.45 ? set.round : set.open;
-    const goal = set.rest + (top - set.rest) * Math.min(1, this.level * 1.25);
+    this.level += (v - this.level) * (v > this.level ? 0.5 : 0.35);
+    const goal = set.rest + (set.open - set.rest) * Math.min(1, this.level * 1.25);
     const max = 2.2, d = goal - this.pos;
     this.pos += Math.max(-max, Math.min(max, d));
     this.pos = Math.max(0, Math.min(this.talk.length - 1, this.pos));

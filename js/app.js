@@ -83,10 +83,10 @@ export function boot(env = {}) {
     if (c !== call) return;
     const t = now();
     if (c.mode === "speaking") {
-      if (c.faceUntil > t) portrait.show(c.mood, 260);
-      else portrait.speak(SMILY.has(c.mood));
+      // 講話時只動嘴，不換成別張臉；表情留到這句講完再出現
+      portrait.speak(SMILY.has(c.mood));
     } else if (c.mode === "thinking") {
-      portrait.show(c.yourMood === "tender" ? "tender" : "think");
+      portrait.show(c.yourMood || "calm");
     } else {
       // 剛說完，表情多留一下再回到聽的樣子
       portrait.show(c.faceUntil > t ? c.mood : c.yourMood || "calm");
@@ -98,14 +98,10 @@ export function boot(env = {}) {
     // 留最後三個字下次再看，關鍵字才不會剛好被切成兩半
     c.readTo = Math.max(c.readTo, text.length - 3);
     if (!m || (m === c.mood && c.moodSegment === c.segment)) return;
+    // 同一段話裡已經有更鮮明的表情，就不被一般的微笑蓋掉
+    if (m === "smile" && c.moodSegment === c.segment && c.mood !== "calm") return;
     c.readTo = text.length;
     c.mood = m; c.moodSegment = c.segment;
-    // 笑著說話本來就有真的畫面；其他表情先停在那張，再接著說
-    const still = !SMILY.has(m) || (m !== "smile" && portrait.hasOwnPicture(m));
-    if (still && now() - c.lastStill > 3500) {
-      c.lastStill = now(); c.faceUntil = now() + 1500;
-      win.setTimeout(() => look(c), 1520);
-    }
     look(c);
   }
 
@@ -153,7 +149,7 @@ export function boot(env = {}) {
       if (!cfg.doorUrl && !cfg.agentId) { say(explain({ code: "not_configured" }), true); return; }
       if (cfg.doorUrl && !(store.get(PASS_KEY) || pendingPass)) { say(""); ui.door.hidden = false; ui.pass.focus(); return; }
     }
-    const c = call = { mode: "listening", mood: "smile", yourMood: null, segment: null, moodSegment: null, readTo: 0, faceUntil: 0, lastStill: -1e9, peak: 0.05, heard: false, speakAt: 0, since: 0, demo };
+    const c = call = { mode: "listening", mood: "smile", yourMood: null, segment: null, moodSegment: null, readTo: 0, faceUntil: 0, peak: 0.05, heard: false, speakAt: 0, since: 0, demo };
     say(""); caption("you", ""); caption("her", "");
     ui.door.hidden = true;
     setState("connecting"); setInCall(true);
@@ -198,9 +194,17 @@ export function boot(env = {}) {
       onModeChange: mine((m) => {
         c.mode = m; setState(m);
         if (m === "speaking") c.speakAt = now();
-        if (m === "listening" && !["calm", "think"].includes(c.mood)) {
-          c.faceUntil = now() + 2200; win.setTimeout(() => look(c), 2220);
+        if (m === "listening") {
+          // 句子之間會短暫停頓：先閉嘴等一下，確定講完才換表情
+          const turn = c.turn = (c.turn || 0) + 1;
+          win.setTimeout(() => {
+            if (c.turn !== turn || c.mode !== "listening") return;
+            if (c.mood !== "calm") { c.faceUntil = now() + 2600; win.setTimeout(() => look(c), 2620); }
+            look(c);
+          }, 450);
+          return;
         }
+        c.turn = (c.turn || 0) + 1;
         look(c);
       }),
       onUserTranscript: mine(({ text }) => {
