@@ -14,8 +14,8 @@ const TICK = 1000 / 24;
 const CLIPS = { idle: "video/idle.mp4", talk: "video/talk.mp4" };
 
 export class Portrait {
-  constructor(canvas, extra, { loadImage, loadClip, now, raf }) {
-    this.canvas = canvas;
+  constructor(canvas, extra, { loadImage, loadClip, now, raf, still }) {
+    this.canvas = canvas; this.still = still;
     this.ctx = canvas.getContext("2d");
     this.extra = extra || {};
     this.loadImage = loadImage; this.loadClip = loadClip; this.clips = null; this.clip = "idle"; this.quietAt = 0; this.live = false; this.nudgeAt = 0;
@@ -30,6 +30,10 @@ export class Portrait {
   }
 
   async load() {
+    if (this.still) {   // 靜態版：從頭到尾只有一張照片
+      try { this.img.smile = await this.loadImage(BASE.smile); } catch { return; }
+      this.face = "smile"; this.fadeMs = 0; this.fadeStart = -1e9; this.paint(true); return;
+    }
     if (this.loadClip) {
       // 影片一開始就掛上，還沒載好以前先顯示圖；任何一段壞掉就整組改用圖
       const drop = () => { this.clips = null; this.live = false; this.drawn = ""; };
@@ -78,6 +82,7 @@ export class Portrait {
   hasOwnPicture(key) { return Boolean(this.img[key]); }
 
   show(key, ms = 110) {
+    if (this.still) return;
     if (this.live) { this.talking = false; this.face = this.resolve(key); return; }
     const face = this.resolve(key);
     if (!this.talking && face === this.face) return;
@@ -86,6 +91,7 @@ export class Portrait {
   }
 
   speak(smily, ms = 110) {
+    if (this.still) return;
     if (this.live) { this.talking = true; return; }
     if (!this.talk.length) return;
     smily = false;                 // 帶笑那組背景和頭的位置不同，講話時不切過去

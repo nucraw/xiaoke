@@ -1,4 +1,4 @@
-import { Portrait } from "./portrait.js?v=3";
+import { Portrait } from "./portrait.js?v=4";
 import { readMood, toTraditional } from "./mood.js";
 import { explain, farewell } from "./messages.js";
 
@@ -21,7 +21,7 @@ export function boot(env = {}) {
   };
 
   const portrait = new Portrait($("portrait"), cfg.extraFaces, {
-    now, raf: (f) => win.requestAnimationFrame(f),
+    still: true, now, raf: (f) => win.requestAnimationFrame(f),
     loadImage: env.loadImage || ((src) => new Promise((ok, no) => {
       const im = new win.Image(); im.decoding = "async";
       im.onload = () => ok(im); im.onerror = () => no(new Error(src)); im.src = src;
