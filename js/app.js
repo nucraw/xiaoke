@@ -1,4 +1,4 @@
-import { Portrait } from "./portrait.js";
+import { Portrait } from "./portrait.js?v=4";
 import { readMood, toTraditional } from "./mood.js";
 import { explain, farewell } from "./messages.js";
 
@@ -21,11 +21,20 @@ export function boot(env = {}) {
   };
 
   const portrait = new Portrait($("portrait"), cfg.extraFaces, {
-    now, raf: (f) => win.requestAnimationFrame(f),
+    still: true, now, raf: (f) => win.requestAnimationFrame(f),
     loadImage: env.loadImage || ((src) => new Promise((ok, no) => {
       const im = new win.Image(); im.decoding = "async";
       im.onload = () => ok(im); im.onerror = () => no(new Error(src)); im.src = src;
-    }))
+    })),
+    loadClip: env.loadClip || ((src, onFail) => {
+      const v = doc.createElement("video");
+      v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto";
+      v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+      v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none";
+      v.onerror = () => { v.remove(); onFail(); };
+      v.src = src; doc.body.append(v); v.load();
+      return v;
+    })
   });
   const pictures = portrait.load();
 
@@ -62,7 +71,7 @@ export function boot(env = {}) {
     const el = ui[who];
     el.hidden = !t;
     const small = win.innerHeight < 620;
-    el.textContent = who === "you" ? tail(t, small ? 20 : 34) : tail(t, small ? 48 : 72);
+    el.textContent = who === "you" ? tail(t, small ? 14 : 18) : tail(t, small ? 26 : 30);
     return t;
   }
   // 太長時只留最後幾句，字才不會擋到臉
@@ -145,6 +154,7 @@ export function boot(env = {}) {
 
   async function dial(demo) {
     if (call) return;
+    portrait.wake();
     if (!demo) {
       if (!cfg.doorUrl && !cfg.agentId) { say(explain({ code: "not_configured" }), true); return; }
       if (cfg.doorUrl && !(store.get(PASS_KEY) || pendingPass)) { say(""); ui.door.hidden = false; ui.pass.focus(); return; }
